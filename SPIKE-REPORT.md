@@ -1,11 +1,13 @@
 # Phase 0 — Spike report (TV Market Dashboard)
 
-Status: 5 Dec 2026. **S3 done. S1, S2 and S4 are ready to run and need a GitHub repo and the TV.**
+Status: 5 Dec 2026. **S3 done. S1, S2 run on Netlify; S4 needs the TV.**
+
+**Hosting change:** GitHub Actions is blocked (account billing lock), so hosting and data fetching move to Netlify (free plan), deployed automatically from this repo.
 
 | Spike | Status | Result |
 |---|---|---|
-| S1 Quote data | Ready to run in Actions | — |
-| S2 News feeds | Ready to run in Actions | — |
+| S1 Quote data | Ready to run on Netlify (`/api/spike`) | — |
+| S2 News feeds | Ready to run on Netlify (`/api/spike`) | — |
 | S3 Market calendars | **PASS** | `pandas_market_calendars` 5.x, calendars `XAMS` and `NYSE` |
 | S4 TV browser | Test page ready (`tv-test.html`) | Needs you in front of the TV |
 
@@ -48,7 +50,7 @@ Each feed reports the item count, how many items are under 24 h old, and the 3 n
 
 ## S4 — TV browser check (your part)
 
-Open `https://<your-user>.github.io/tv-dashboard/tv-test.html` in the Samsung **Internet** app on the TV. The page shows a large clock, minutes since load, 25 feature tests (ES2015–ES2020, fetch, SVG, CSS, Fullscreen), the user agent, and a log of key presses and visibility changes.
+Open `https://our-tv-dashboard.netlify.app/tv-test.html` in the Samsung **Internet** app on the TV. The page shows a large clock, minutes since load, 25 feature tests (ES2015–ES2020, fetch, SVG, CSS, Fullscreen), the user agent, and a log of key presses and visibility changes.
 
 Please report:
 1. **Features:** the "x/25 pass" line and any red FAIL rows. A photo of the screen is fine. Also the user-agent line.
