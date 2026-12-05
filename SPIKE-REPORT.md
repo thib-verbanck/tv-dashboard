@@ -1,6 +1,6 @@
 # Phase 0 — Spike report (TV Market Dashboard)
 
-Status: 5 Dec 2026. **S1, S2, S3 PASS. S4: page runs on the TV; remaining S4 checks pending.**
+Status: 5 Dec 2026. **S1, S2, S3 PASS. S4: features and fullscreen PASS; autorun and long run pending.**
 
 **Hosting change:** GitHub Actions is blocked (account billing lock), so hosting and data fetching move to Netlify (free plan), deployed automatically from this repo.
 
@@ -9,7 +9,7 @@ Status: 5 Dec 2026. **S1, S2, S3 PASS. S4: page runs on the TV; remaining S4 che
 | S1 Quote data | **PASS** | Yahoo chart API from Netlify, all 8 instruments. Stooq blocked (403). |
 | S2 News feeds | **PASS** | Google News OK for all three. De Tijd has native RSS: use it. |
 | S3 Market calendars | **PASS** | `pandas_market_calendars` 5.x, calendars `XAMS` and `NYSE` |
-| S4 TV browser | Partial | Page loads and runs in the Samsung browser. Autorun, fullscreen, 2 h run, key codes pending. |
+| S4 TV browser | Partial | 25/25 feature tests pass (up to ES2020). Fullscreen works. Autorun after TV off/on and 2 h run not yet tested. |
 
 ## S3 — Market calendars: PASS
 
@@ -64,6 +64,14 @@ Run from Netlify Functions (us-east-2), 5 Dec 2026 13:51 UTC. Endpoint: Yahoo ch
   - De Tijd column: native RSS, merging `nieuws.xml` and `markten_live.xml`, de-duplicated by title, newest first. Fall back to the Google News query if both fail.
   - Reuters and Bloomberg: the Google News queries as specified.
 - **Build note:** some Google News titles still end in " - De Tijd" after one strip. Strip the suffix using the item's `<source>` name, repeating until none is left.
+
+## S4 — Results so far (5 Dec 2026)
+
+1. **Features: PASS.** 25/25, including ES2018–ES2020 syntax, fetch, inline SVG, CSS grid and flex gap. The ES2017 target in §8 is a comfortable margin.
+2. **Autorun: not yet tested.** This decides option A or B.
+3. **Fullscreen: PASS.** It works well from a visible on-screen button. The dashboard will show a small "Press OK for fullscreen" hint until fullscreen is active.
+4. **Long run: pending.**
+5. **Key codes: pending.** Not blocking: the dashboard will accept both `key` names and codes 37/39/13.
 
 ## S4 — TV browser check (your part)
 
