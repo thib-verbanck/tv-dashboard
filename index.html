@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market Dashboard</title>
+<style>
+  :root {
+    --bg: #090c12; --panel: #111722; --line: #1f2735; --text: #e8ecf2; --muted: #8b95a5;
+    --up: #34d27b; --down: #ff5d5d; --flat: #9aa4b2; --warn: #ffb547; --accent: #5ea2ff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden; cursor: none; }
+  body {
+    font-family: "SamsungOneUI", "Samsung Sans", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 1.4vw; line-height: 1.25; font-variant-numeric: tabular-nums;
+    display: flex; flex-direction: column;
+  }
+  .up { color: var(--up); } .down { color: var(--down); } .flat { color: var(--flat); }
+  .muted { color: var(--muted); }
+
+  /* ---------- header ---------- */
+  header {
+    display: flex; align-items: center; justify-content: space-between; gap: 2vw;
+    padding: 1vw 2.6vw .9vw; border-bottom: 1px solid var(--line); flex: none;
+  }
+  #clockBox { min-width: 16vw; }
+  #clock { font-size: 4.4vw; font-weight: 300; line-height: 1; letter-spacing: .02em; }
+  #date { font-size: 1.5vw; color: var(--muted); margin-top: .35vw; }
+  #weather { display: flex; align-items: center; gap: 1.4vw; }
+  #wxIcon svg { width: 4.2vw; height: 4.2vw; display: block; }
+  #wxNow { font-size: 3vw; font-weight: 300; line-height: 1; }
+  #wxText { font-size: 1.45vw; }
+  #wxRange { font-size: 1.4vw; color: var(--muted); }
+  #wxOutlook { display: flex; gap: 1.6vw; padding-left: 1.6vw; border-left: 1px solid var(--line); }
+  .wxDay { text-align: center; font-size: 1.4vw; }
+  .wxDay svg { width: 2.4vw; height: 2.4vw; display: block; margin: .2vw auto; }
+  #markets { display: flex; flex-direction: column; gap: .3vw; align-items: stretch; }
+  .pill {
+    display: flex; align-items: center; gap: .7vw; padding: .12vw 1vw; border-radius: 2vw;
+    background: var(--panel); border: 1px solid var(--line); font-size: 1.4vw; white-space: nowrap;
+  }
+  .pill b { font-weight: 600; min-width: 6.2vw; }
+  .dot { width: .8vw; height: .8vw; border-radius: 50%; background: var(--muted); flex: none; }
+  .dot.open { background: var(--up); box-shadow: 0 0 .6vw var(--up); }
+
+  /* ---------- views ---------- */
+  main { position: relative; flex: 1; min-height: 0; }
+  .view {
+    position: absolute; inset: 0; padding: 1.2vw 2.6vw .6vw; opacity: 0;
+    transition: opacity .9s ease; pointer-events: none;
+  }
+  .view.active { opacity: 1; }
+  h2 { margin: 0 0 .8vw; font-size: 1.5vw; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .12em; }
+
+  /* V1 markets table */
+  table { width: 100%; border-collapse: collapse; }
+  th { font-size: 1.4vw; font-weight: 500; color: var(--muted); text-align: right; padding: 0 1vw .6vw; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; padding-left: 0; }
+  td { padding: .32vw 1vw; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  td.name .l { font-size: 2vw; font-weight: 600; line-height: 1.12; }
+  td.name .s { font-size: 1.4vw; color: var(--muted); line-height: 1.15; }
+  td.px { font-size: 2.3vw; font-weight: 500; }
+  td.pct { font-size: 2vw; font-weight: 500; }
+  td.spark { width: 14vw; padding-right: 0; }
+  td.spark svg { width: 14vw; height: 3.2vw; display: block; }
+  .stale { color: var(--warn); font-size: 1.4vw; }
+
+  /* V2 news */
+  .newsCols { display: flex; gap: 3vw; height: 100%; }
+  .newsCol { flex: 1; min-width: 0; }
+  .newsItem { padding: .65vw 0 .7vw; border-bottom: 1px solid var(--line); }
+  .newsItem .t {
+    font-size: 1.65vw; font-weight: 500; line-height: 1.22;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .newsItem .m { font-size: 1.4vw; color: var(--muted); margin-top: .2vw; }
+  .newsItem .m b { color: var(--accent); font-weight: 600; }
+  .empty { color: var(--muted); padding: 2vw 0; }
+
+  /* V3 charts grid */
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: 1fr 1fr; gap: 1.2vw; height: 100%; padding-bottom: .6vw; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: .8vw; padding: 1vw 1.2vw .8vw; display: flex; flex-direction: column; min-height: 0; }
+  .card .top { display: flex; justify-content: space-between; align-items: baseline; gap: .6vw; }
+  .card .l { font-size: 1.7vw; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card .chip { font-size: 1.4vw; color: var(--muted); border: 1px solid var(--line); border-radius: .4vw; padding: 0 .5vw; }
+  .card .vals { display: flex; flex-direction: column; margin: .2vw 0 .5vw; line-height: 1.15; }
+  .card .px { font-size: 2.2vw; font-weight: 500; }
+  .card .pct { font-size: 2vw; font-weight: 600; }
+  .card .chart { flex: 1; min-height: 0; }
+  .card svg { width: 100%; height: 100%; display: block; }
+
+  /* ---------- footer ---------- */
+  #progress { height: .35vw; background: var(--line); flex: none; }
+  #bar { height: 100%; width: 0; background: var(--accent); opacity: .8; }
+  footer { display: flex; justify-content: space-between; align-items: center; padding: .55vw 2.6vw .7vw; flex: none; font-size: 1.4vw; color: var(--muted); }
+  #dots { display: flex; gap: .8vw; align-items: center; }
+  #dots span { width: .9vw; height: .9vw; border-radius: 50%; background: var(--line); }
+  #dots span.on { background: var(--accent); }
+  #viewName { margin-left: .6vw; }
+  #status { display: flex; gap: 1.6vw; align-items: center; }
+  #asof.old { color: var(--warn); font-weight: 600; }
+  #offline { color: var(--warn); font-weight: 600; display: none; }
+  #fsHint { display: none; }
+  #sample {
+    display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-12deg);
+    font-size: 9vw; font-weight: 800; color: rgba(255, 181, 71, .16); pointer-events: none; letter-spacing: .1em; white-space: nowrap;
+  }
+  #loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 2vw; color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <div id="clockBox"><div id="clock">--:--</div><div id="date">&nbsp;</div></div>
+  <div id="weather"><span class="muted">Loading weather…</span></div>
+  <div id="markets"></div>
+</header>
+<main>
+  <div id="loading">Loading market data…</div>
+  <section class="view" id="v-markets"></section>
+  <section class="view" id="v-news"></section>
+  <section class="view" id="v-charts"></section>
+</main>
+<div id="progress"><div id="bar"></div></div>
+<footer>
+  <div id="dots"></div>
+  <div id="status">
+    <span id="fsHint">Press OK for fullscreen</span>
+    <span id="offline">● Offline – showing last data</span>
+    <span id="asof"></span>
+  </div>
+</footer>
+<div id="sample">SAMPLE DATA</div>
+
+<script>
+'use strict';
+// Target: ES2017 (no optional chaining, no nullish coalescing, no class fields).
+var DATA_URL = '/api/data';
+var DATA_EVERY = 5 * 60 * 1000;
+var WEATHER_EVERY = 15 * 60 * 1000;
+var RELOAD_EVERY = 6 * 60 * 60 * 1000;
+var STALE_AFTER = 2 * 60 * 60 * 1000;
+var VIEW_NAMES = { markets: 'Markets', news: 'News', charts: 'Charts' };
+var DEFAULT_LOCATION = { lat: 51.079, lon: 3.564, timezone: 'Europe/Brussels' };
+
+var state = { data: null, weather: null, view: 0, views: ['markets', 'news', 'charts'], seconds: 40, timer: null, sample: false };
+
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+
+// ---------- formatting (Belgian style, by hand: no Intl dependency) ----------
+var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+// Brussels local time by hand (CET/CEST: EU rules, switch at 01:00 UTC on the last Sunday of March/October).
+function lastSundayUtc(y, month) { var d = new Date(Date.UTC(y, month + 1, 0, 1)); return d.getTime() - d.getUTCDay() * 864e5; }
+function bxOffsetH(t) { var y = new Date(t).getUTCFullYear(); return t >= lastSundayUtc(y, 2) && t < lastSundayUtc(y, 9) ? 2 : 1; }
+function bx(t) { return new Date(t + bxOffsetH(t) * 36e5); } // read with getUTC* methods
+function hm(t) { var d = bx(t); return pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()); }
+function bxDay(t) { var d = bx(t); return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); }
+function fmtNum(v, dec) {
+  if (v == null || !isFinite(v)) return '–';
+  var neg = v < 0, s = Math.abs(v).toFixed(dec), parts = s.split('.');
+  var int = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return (neg ? '−' : '') + int + (parts[1] ? ',' + parts[1] : '');
+}
+function fmtPct(v, dec) {
+  if (v == null || !isFinite(v)) return '–';
+  var d = dec == null ? 1 : dec, r = Number(v.toFixed(d));
+  var sign = r > 0 ? '+' : r < 0 ? '−' : '';
+  return sign + fmtNum(Math.abs(r), d) + ' %';
+}
+function cls(v) { if (v == null || !isFinite(v)) return 'flat'; var r = Number(v.toFixed(1)); return r > 0 ? 'up' : r < 0 ? 'down' : 'flat'; }
+function age(ts) {
+  var m = Math.max(0, Math.round((Date.now() - ts) / 60000));
+  if (m < 60) return m + ' min';
+  var h = Math.floor(m / 60);
+  return h < 24 ? h + ' h' : Math.floor(h / 24) + ' d';
+}
+
+// ---------- clock ----------
+function tickClock() {
+  var now = Date.now(), d = bx(now);
+  $('clock').textContent = hm(now);
+  $('date').textContent = DAYS[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()];
+}
+
+// ---------- weather (Open-Meteo, from the browser) ----------
+var WMO = {
+  0: ['Clear', 'sun'], 1: ['Mainly clear', 'sun'], 2: ['Partly cloudy', 'part'], 3: ['Overcast', 'cloud'],
+  45: ['Fog', 'fog'], 48: ['Freezing fog', 'fog'], 51: ['Light drizzle', 'rain'], 53: ['Drizzle', 'rain'], 55: ['Heavy drizzle', 'rain'],
+  56: ['Freezing drizzle', 'rain'], 57: ['Freezing drizzle', 'rain'], 61: ['Light rain', 'rain'], 63: ['Rain', 'rain'], 65: ['Heavy rain', 'rain'],
+  66: ['Freezing rain', 'rain'], 67: ['Freezing rain', 'rain'], 71: ['Light snow', 'snow'], 73: ['Snow', 'snow'], 75: ['Heavy snow', 'snow'],
+  77: ['Snow grains', 'snow'], 80: ['Showers', 'rain'], 81: ['Showers', 'rain'], 82: ['Heavy showers', 'rain'], 85: ['Snow showers', 'snow'],
+  86: ['Snow showers', 'snow'], 95: ['Thunderstorm', 'storm'], 96: ['Thunderstorm, hail', 'storm'], 99: ['Thunderstorm, hail', 'storm']
+};
+function wmo(code) { return WMO[code] || ['–', 'cloud']; }
+function icon(kind, day) {
+  var sun = '<circle cx="24" cy="24" r="8" fill="#ffd34d"/><g stroke="#ffd34d" stroke-width="3" stroke-linecap="round">' +
+    '<path d="M24 5v6M24 37v6M5 24h6M37 24h6M10.6 10.6l4.2 4.2M33.2 33.2l4.2 4.2M10.6 37.4l4.2-4.2M33.2 14.8l4.2-4.2"/></g>';
+  var moon = '<path d="M30 8a16 16 0 1 0 10 28A13 13 0 0 1 30 8z" fill="#c9d4e6"/>';
+  var cloud = function (y, c) { return '<path d="M14 ' + (y + 18) + 'h22a8 8 0 0 0 0-16 11 11 0 0 0-21-2 7.5 7.5 0 0 0-1 18z" fill="' + c + '"/>'; };
+  var body;
+  if (kind === 'sun') body = day ? sun : moon;
+  else if (kind === 'part') body = '<g transform="translate(-6,-6) scale(.8)">' + (day ? sun : moon) + '</g>' + cloud(14, '#b8c4d6');
+  else if (kind === 'cloud') body = cloud(10, '#a9b5c7');
+  else if (kind === 'fog') body = '<g stroke="#a9b5c7" stroke-width="3.5" stroke-linecap="round"><path d="M8 16h32M12 24h28M8 32h30M14 40h20"/></g>';
+  else if (kind === 'rain') body = cloud(4, '#a9b5c7') + '<g stroke="#5ea2ff" stroke-width="3" stroke-linecap="round"><path d="M17 31l-3 7M25 31l-3 7M33 31l-3 7"/></g>';
+  else if (kind === 'snow') body = cloud(4, '#a9b5c7') + '<g fill="#e8ecf2"><circle cx="16" cy="35" r="2.4"/><circle cx="24" cy="39" r="2.4"/><circle cx="32" cy="35" r="2.4"/></g>';
+  else body = cloud(4, '#8f9bb0') + '<path d="M26 28l-6 9h5l-3 8 9-11h-5l3-6z" fill="#ffd34d"/>';
+  return '<svg viewBox="0 0 48 48" aria-hidden="true">' + body + '</svg>';
+}
+function loadWeather() {
+  var loc = (state.data && state.data.location) || DEFAULT_LOCATION;
+  var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + loc.lat + '&longitude=' + loc.lon +
+    '&current=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min' +
+    '&timezone=' + encodeURIComponent(loc.timezone || 'Europe/Brussels') + '&forecast_days=3';
+  fetch(url).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (w) { state.weather = w; renderWeather(); })
+    .catch(function () { if (!state.weather) $('weather').innerHTML = '<span class="muted">Weather unavailable</span>'; });
+}
+function renderWeather() {
+  var w = state.weather; if (!w || !w.current || !w.daily) return;
+  var c = wmo(w.current.weather_code), d = w.daily, html = '';
+  html += '<div id="wxIcon">' + icon(c[1], w.current.is_day !== 0) + '</div>';
+  html += '<div><div id="wxNow">' + fmtNum(w.current.temperature_2m, 0) + '°</div></div>';
+  html += '<div><div id="wxText">' + esc(c[0]) + '</div><div id="wxRange">' + fmtNum(d.temperature_2m_min[0], 0) + '° / ' + fmtNum(d.temperature_2m_max[0], 0) + '°</div></div>';
+  html += '<div id="wxOutlook">';
+  for (var i = 1; i <= 2 && i < d.time.length; i++) {
+    var dt = new Date(d.time[i] + 'T12:00:00Z');
+    html += '<div class="wxDay"><div class="muted">' + DAYS[dt.getUTCDay()].slice(0, 3) + '</div>' + icon(wmo(d.weather_code[i])[1], true) +
+      '<div>' + fmtNum(d.temperature_2m_min[i], 0) + '° / ' + fmtNum(d.temperature_2m_max[i], 0) + '°</div></div>';
+  }
+  $('weather').innerHTML = html + '</div>';
+}
+
+// ---------- market status ----------
+function marketStatus(list) {
+  var now = Date.now();
+  if (!list || !list.length) return { open: false, text: '–' };
+  for (var i = 0; i < list.length; i++) {
+    var s = list[i];
+    if (now >= s[0] && now < s[1]) return { open: true, text: 'Open · closes ' + hm(s[1]) };
+    if (s[0] > now) {
+      var same = bxDay(s[0]) === bxDay(now);
+      return { open: false, text: 'Closed · opens ' + (same ? '' : DAYS[bx(s[0]).getUTCDay()].slice(0, 3) + ' ') + hm(s[0]) };
+    }
+  }
+  return { open: false, text: 'Closed' };
+}
+function renderMarkets() {
+  var ss = (state.data && state.data.sessions) || {};
+  var rows = [['Euronext', marketStatus(ss.euronext)], ['Wall St', marketStatus(ss.nyse)], ['Crypto', { open: true, text: '24/7' }]];
+  $('markets').innerHTML = rows.map(function (r) {
+    return '<div class="pill"><span class="dot' + (r[1].open ? ' open' : '') + '"></span><b>' + r[0] + '</b><span>' + r[1].text + '</span></div>';
+  }).join('');
+}
+
+// ---------- charts ----------
+function since(hist, isoDate) { return hist.filter(function (p) { return p[0] >= isoDate; }); }
+function isoShift(isoDate, months) {
+  var d = new Date(isoDate + 'T00:00:00Z'), day = d.getUTCDate();
+  d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - months);
+  var dim = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  d.setUTCDate(Math.min(day, dim));
+  return d.toISOString().slice(0, 10);
+}
+var gradId = 0;
+function lineSvg(points, w, h, color, opts) {
+  opts = opts || {};
+  if (!points || points.length < 2) return '<svg viewBox="0 0 ' + w + ' ' + h + '"></svg>';
+  var vals = points.map(function (p) { return p[1]; });
+  var ref = opts.ref != null ? opts.ref : vals[0];
+  var min = Math.min.apply(null, vals.concat([ref])), max = Math.max.apply(null, vals.concat([ref]));
+  if (max === min) { max += 1; min -= 1; }
+  var padY = h * 0.08, n = points.length;
+  var x = function (i) { return (i / (n - 1)) * w; };
+  var y = function (v) { return padY + (1 - (v - min) / (max - min)) * (h - 2 * padY); };
+  var d = points.map(function (p, i) { return (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(p[1]).toFixed(1); }).join('');
+  var out = '<svg viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" aria-hidden="true">';
+  if (opts.area) {
+    var id = 'g' + (++gradId);
+    out += '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + color + '" stop-opacity=".32"/>' +
+      '<stop offset="1" stop-color="' + color + '" stop-opacity="0"/></linearGradient></defs>' +
+      '<path d="' + d + 'L' + w + ' ' + h + 'L0 ' + h + 'Z" fill="url(#' + id + ')"/>';
+  }
+  if (opts.baseline) out += '<path d="M0 ' + y(ref).toFixed(1) + 'H' + w + '" stroke="#55607a" stroke-width="1" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>';
+  out += '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="' + (opts.width || 2) + '" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>';
+  return out + '</svg>';
+}
+function colorFor(v) { var c = cls(v); return c === 'up' ? '#34d27b' : c === 'down' ? '#ff5d5d' : '#9aa4b2'; }
+
+// ---------- views ----------
+function renderMarketsView() {
+  var ins = state.data.instruments;
+  var html = '<table><thead><tr><th>Instrument</th><th>Last</th><th>Day</th><th>Week</th><th>Month</th><th>YTD</th><th>1 month</th></tr></thead><tbody>';
+  ins.forEach(function (i) {
+    var c = i.change || {}, hist = i.history || [];
+    var spark = hist.length ? since(hist, isoShift(i.lastDate || hist[hist.length - 1][0], 1)) : [];
+    html += '<tr><td class="name"><div class="l">' + esc(i.label) + '</div><div class="s">' + esc(i.sub || '') +
+      (i.error ? ' <span class="stale">· not updated</span>' : '') + '</div></td>' +
+      '<td class="px">' + fmtNum(i.last, i.decimals) + '</td>' +
+      ['d', 'w', 'm', 'ytd'].map(function (k) { return '<td class="pct ' + cls(c[k]) + '">' + fmtPct(c[k]) + '</td>'; }).join('') +
+      '<td class="spark">' + lineSvg(spark, 200, 50, colorFor(c.m), { width: 2.5 }) + '</td></tr>';
+  });
+  $('v-markets').innerHTML = html + '</tbody></table>';
+}
+function renderNewsView() {
+  var groups = state.data.news || [], per = 7;
+  $('v-news').innerHTML = '<div class="newsCols">' + groups.map(function (g) {
+    var items = (g.items || []).slice(0, per);
+    return '<div class="newsCol"><h2>' + esc(g.title) + (g.error ? ' <span class="stale">· not updated</span>' : '') + '</h2>' +
+      (items.length ? items.map(function (n) {
+        return '<div class="newsItem"><div class="t">' + esc(n.title) + '</div><div class="m"><b>' + esc(n.source) + '</b> · ' + age(n.ts) + '</div></div>';
+      }).join('') : '<div class="empty">No recent headlines</div>') + '</div>';
+  }).join('') + '</div>';
+}
+function renderChartsView() {
+  var year = bx(Date.now()).getUTCFullYear();
+  $('v-charts').innerHTML = '<div class="grid">' + state.data.instruments.map(function (i) {
+    var hist = i.history || [], c = i.change || {};
+    var ytd = since(hist, year + '-01-01'), label = 'YTD', pts;
+    if (ytd.length < 15) {
+      label = '3M';
+      pts = hist.length ? since(hist, isoShift(hist[hist.length - 1][0], 3)) : [];
+    } else {
+      var prevEnd = hist.filter(function (p) { return p[0] < year + '-01-01'; }).pop();
+      pts = prevEnd ? [prevEnd].concat(ytd) : ytd;
+    }
+    var trend = pts.length > 1 ? (pts[pts.length - 1][1] / pts[0][1] - 1) * 100 : c.ytd;
+    return '<div class="card"><div class="top"><span class="l">' + esc(i.label) + '</span><span class="chip">' + label + '</span></div>' +
+      '<div class="vals"><span class="px">' + fmtNum(i.last, i.decimals) + '</span><span class="pct ' + cls(c.ytd) + '">' + fmtPct(c.ytd) + ' <span class="muted" style="font-size:1.4vw;font-weight:500">YTD</span></span></div>' +
+      '<div class="chart">' + lineSvg(pts, 300, 120, colorFor(trend), { area: true, baseline: true, width: 2.5 }) + '</div>' +
+      (i.error ? '<div class="stale">not updated</div>' : '') + '</div>';
+  }).join('') + '</div>';
+}
+function renderAll() {
+  if (!state.data) return;
+  $('loading').style.display = 'none';
+  renderMarketsView(); renderNewsView(); renderChartsView(); renderMarkets(); renderFooter();
+}
+function renderFooter() {
+  var d = state.data; if (!d) return;
+  var el = $('asof');
+  el.textContent = (state.sample ? 'SAMPLE DATA · ' : '') + 'Data as of ' + hm(d.generated) + ' (delayed)';
+  el.className = Date.now() - d.generated > STALE_AFTER ? 'old' : '';
+}
+
+// ---------- rotation ----------
+function showView(idx, restart) {
+  var n = state.views.length;
+  state.view = (idx + n) % n;
+  state.views.forEach(function (v, i) { var el = $('v-' + v); if (el) el.className = 'view' + (i === state.view ? ' active' : ''); });
+  ['markets', 'news', 'charts'].forEach(function (v) { if (state.views.indexOf(v) < 0) $('v-' + v).className = 'view'; });
+  $('dots').innerHTML = state.views.map(function (v, i) { return '<span class="' + (i === state.view ? 'on' : '') + '"></span>'; }).join('') +
+    '<span id="viewName" style="width:auto;height:auto;background:none">' + VIEW_NAMES[state.views[state.view]] + '</span>';
+  if (restart !== false) startTimer();
+}
+function startTimer() {
+  clearTimeout(state.timer);
+  var bar = $('bar');
+  bar.style.transition = 'none'; bar.style.width = '0';
+  void bar.offsetWidth;
+  bar.style.transition = 'width ' + state.seconds + 's linear'; bar.style.width = '100%';
+  state.timer = setTimeout(function () { showView(state.view + 1); }, state.seconds * 1000);
+}
+
+// ---------- data loading ----------
+function applyData(d) {
+  state.data = d;
+  if (d.rotation) {
+    var secs = Number(d.rotation.seconds);
+    var views = (d.rotation.views || []).filter(function (v) { return VIEW_NAMES[v]; });
+    var changed = (secs > 4 && secs !== state.seconds) || (views.length && views.join() !== state.views.join());
+    if (secs > 4) state.seconds = secs;
+    if (views.length) state.views = views;
+    if (changed) showView(Math.min(state.view, state.views.length - 1));
+  }
+  renderAll();
+}
+function loadData() {
+  return fetch(DATA_URL + '?t=' + Date.now(), { cache: 'no-store' })
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (d) {
+      if (!d || !d.instruments) throw new Error('bad data');
+      state.sample = false; $('sample').style.display = 'none';
+      $('offline').style.display = 'none';
+      applyData(d);
+      return true;
+    })
+    .catch(function () {
+      if (state.data) { $('offline').style.display = 'inline'; return false; }
+      if (isPreview()) { state.sample = true; $('sample').style.display = 'block'; applyData(sampleData()); return false; }
+      $('loading').textContent = 'Waiting for market data… (retrying)';
+      setTimeout(loadData, 30000);
+      return false;
+    });
+}
+function isPreview() {
+  return location.protocol === 'file:' || /^(localhost|127\.|192\.168\.)/.test(location.hostname) || /[?&]sample\b/.test(location.search);
+}
+
+// ---------- sample data (local preview only) ----------
+function sampleData() {
+  var seed = 7; function rnd() { seed = (seed * 9301 + 49297) % 233280; return seed / 233280 - 0.5; }
+  var defs = [['MSCI World', 'iShares IWDA · EUR', 110, 2], ['Emerging Markets', 'iShares EMIM · EUR', 39, 2], ['S&P 500', 'Index · USD', 6800, 2],
+    ['Nasdaq 100', 'Index · USD', 25000, 2], ['Gold', 'Futures · USD/oz', 4000, 2], ['Brent', 'Futures · USD/bbl', 70, 2], ['EUR/USD', 'FX', 1.16, 4], ['Bitcoin', 'BTC · EUR', 80000, 0]];
+  var now = Date.now(), DAY = 864e5;
+  var instruments = defs.map(function (d, k) {
+    var v = d[2], hist = [];
+    for (var t = now - 400 * DAY; t <= now; t += DAY) {
+      var wd = new Date(t).getDay(); if (k !== 7 && (wd === 0 || wd === 6)) continue;
+      v *= 1 + rnd() * (k === 7 ? 0.06 : 0.022); hist.push([new Date(t).toISOString().slice(0, 10), v]);
+    }
+    var last = hist[hist.length - 1][1];
+    function ref(iso) { var r = null; hist.forEach(function (p) { if (p[0] <= iso) r = p[1]; }); return r; }
+    var ld = hist[hist.length - 1][0], pct = function (r) { return r ? (last / r - 1) * 100 : null; };
+    var wk = new Date(ld + 'T00:00:00Z'); wk.setUTCDate(wk.getUTCDate() - 7);
+    return { id: 's' + k, label: d[0], sub: d[1], decimals: d[3], last: last, lastDate: ld, history: hist, error: k === 5,
+      change: { d: pct(hist[hist.length - 2][1]), w: pct(ref(wk.toISOString().slice(0, 10))), m: pct(ref(isoShift(ld, 1))), ytd: pct(ref((Number(ld.slice(0, 4)) - 1) + '-12-31')) } };
+  });
+  var heads = ['Central bank signals pause as inflation cools', 'Oil slips as supply concerns ease', 'Chipmakers lead tech rally on strong outlook',
+    'Euro steadies after PMI data', 'Gold holds near record as yields fall', 'Bitcoin swings after ETF outflows', 'Retailers brace for holiday season', 'Bond markets price in rate cuts'];
+  var be = ['Bel20 sluit hoger dankzij banken', 'Belgische inflatie daalt verder', 'Haven van Antwerpen-Brugge boekt recordvolume', 'Brouwer kondigt overname aan',
+    'Regering bereikt akkoord over begroting', 'Vastgoedfondsen veren op', 'Techbedrijf haalt kapitaal op'];
+  function items(list, srcs) { return list.slice(0, 7).map(function (t, i) { return { title: t, source: srcs[i % srcs.length], ts: now - (i * 37 + 12) * 60000 }; }); }
+  var sess = { euronext: [], nyse: [] };
+  for (var dd = 0; dd < 14; dd++) {
+    var day = bx(now + dd * DAY); if (day.getUTCDay() === 0 || day.getUTCDay() === 6) continue;
+    var b = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate()) - bxOffsetH(now + dd * DAY) * 36e5;
+    sess.euronext.push([b + 9 * 36e5, b + 17.5 * 36e5]); sess.nyse.push([b + 15.5 * 36e5, b + 22 * 36e5]);
+  }
+  return { generated: now - 12 * 60000, instruments: instruments, sessions: sess, location: DEFAULT_LOCATION, rotation: { seconds: 40, views: ['markets', 'news', 'charts'] },
+    news: [{ id: 'intl', title: 'International', items: items(heads, ['Reuters', 'Bloomberg']) }, { id: 'be', title: 'Belgium', items: items(be, ['De Tijd']) }] };
+}
+
+// ---------- remote control & fullscreen ----------
+function fsElement() { return document.fullscreenElement || document.webkitFullscreenElement; }
+function goFullscreen() {
+  var e = document.documentElement, fn = e.requestFullscreen || e.webkitRequestFullscreen;
+  if (fn && !fsElement()) { try { var p = fn.call(e); if (p && p.catch) p.catch(function () {}); } catch (err) { /* ignore */ } }
+}
+function updateFsHint() {
+  var e = document.documentElement, can = !!(e.requestFullscreen || e.webkitRequestFullscreen);
+  $('fsHint').style.display = can && !fsElement() ? 'inline' : 'none';
+}
+document.addEventListener('keydown', function (ev) {
+  var k = ev.key, c = ev.keyCode;
+  if (k === 'ArrowRight' || c === 39) { showView(state.view + 1); ev.preventDefault(); }
+  else if (k === 'ArrowLeft' || c === 37) { showView(state.view - 1); ev.preventDefault(); }
+  else if (k === 'Enter' || c === 13) { goFullscreen(); ev.preventDefault(); }
+});
+document.addEventListener('click', goFullscreen);
+document.addEventListener('fullscreenchange', updateFsHint);
+document.addEventListener('webkitfullscreenchange', updateFsHint);
+
+// ---------- safe periodic reload (memory hygiene) ----------
+function safeReload() {
+  fetch(location.pathname + '?ping=' + Date.now(), { cache: 'no-store' })
+    .then(function (r) { if (r.ok) location.reload(); else throw new Error(); })
+    .catch(function () { setTimeout(safeReload, 5 * 60 * 1000); });
+}
+
+// ---------- start ----------
+tickClock(); setInterval(tickClock, 1000);
+showView(0);
+updateFsHint();
+loadData().then(function () { loadWeather(); });
+setInterval(loadData, DATA_EVERY);
+setInterval(loadWeather, WEATHER_EVERY);
+setInterval(function () { renderMarkets(); renderFooter(); }, 30 * 1000);
+setInterval(function () { if (state.data) renderNewsView(); }, 60 * 1000);
+setTimeout(safeReload, RELOAD_EVERY);
+</script>
+</body>
+</html>
