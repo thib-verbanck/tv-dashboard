@@ -1,19 +1,15 @@
 # Phase 0 — Spike report (TV Market Dashboard)
 
-Status: 5 Dec 2026. **S3 done. S1, S2 run on Netlify; S4 needs the TV.**
+Status: 5 Dec 2026. **S1, S2, S3 PASS. S4: page runs on the TV; remaining S4 checks pending.**
 
 **Hosting change:** GitHub Actions is blocked (account billing lock), so hosting and data fetching move to Netlify (free plan), deployed automatically from this repo.
 
 | Spike | Status | Result |
 |---|---|---|
-| S1 Quote data | Ready to run on Netlify (`/api/spike`) | — |
-| S2 News feeds | Ready to run on Netlify (`/api/spike`) | — |
+| S1 Quote data | **PASS** | Yahoo chart API from Netlify, all 8 instruments. Stooq blocked (403). |
+| S2 News feeds | **PASS** | Google News OK for all three. De Tijd has native RSS: use it. |
 | S3 Market calendars | **PASS** | `pandas_market_calendars` 5.x, calendars `XAMS` and `NYSE` |
-| S4 TV browser | Test page ready (`tv-test.html`) | Needs you in front of the TV |
-
-## Why S1/S2 have not run yet
-
-My cloud workspace's network policy blocks Yahoo, Stooq, Google News and De Tijd, and I could not get it changed. That doesn't affect the result: the spec asks for these spikes to run **from a GitHub Actions runner**, because that's where the real job runs. `.github/workflows/spike.yml` does exactly that.
+| S4 TV browser | Partial | Page loads and runs in the Samsung browser. Autorun, fullscreen, 2 h run, key codes pending. |
 
 ## S3 — Market calendars: PASS
 
@@ -27,26 +23,47 @@ Checked offline with `pandas_market_calendars` (it ships its own holiday rules, 
 
 **Decision:** use `pandas_market_calendars`. Store the next 14 days of sessions as epoch-ms pairs in `data.json`. The page derives "Open · closes 17:30" / "Closed · opens Mon 09:00" from these.
 
-## S1 — Quote data: how to run, what to look at
+## S1 — Quote data: PASS (Yahoo), Stooq ruled out
 
-`spikes/spike_data.py` fetches 2 years of daily closes per instrument with `yfinance` and computes day/week/month/YTD, using the definitions in §5. I verified this calculation against hand-computed values on synthetic data. It also tests Stooq CSV symbols as a fallback.
+Run from Netlify Functions (us-east-2), 5 Dec 2026 13:51 UTC. Endpoint: Yahoo chart API `v8/finance/chart/<ticker>?range=2y&interval=1d`, the same API yfinance uses. No key needed.
 
-**Pass criteria:** all 8 tickers return ≥ 250 points with a last date within 1–3 days, and this holds across several scheduled runs (the workflow runs every 30 min).
+| Instrument | Points (2y) | Last date | Last | Day | Week | Month | YTD | Latency |
+|---|---|---|---|---|---|---|---|---|
+| IWDA.AS | 510 | 2026-12-04 | 129,65 EUR | −0,98 % | +1,90 % | −0,67 % | +16,25 % | 279 ms |
+| EMIM.AS | 509 | 2026-12-04 | 44,87 EUR | −2,27 % | +3,16 % | −0,47 % | +16,91 % | 516 ms |
+| ^GSPC | 501 | 2026-12-04 | 7.297,07 | −1,47 % | −0,01 % | −5,09 % | +6,60 % | 314 ms |
+| ^NDX | 501 | 2026-12-04 | 26.895,39 | −2,59 % | +0,63 % | −5,42 % | +6,52 % | 473 ms |
+| GC=F | 502 | 2026-12-04 | 3.783,30 USD | +0,33 % | +3,95 % | −7,11 % | −12,85 % | 293 ms |
+| BZ=F | 502 | 2026-12-04 | 91,63 USD | −1,41 % | −3,99 % | −3,16 % | +50,58 % | 417 ms |
+| EURUSD=X | 518 | 2026-12-04 | 1,0813 (live 1,0830) | −0,29 % | −1,45 % | −3,52 % | −7,95 % | 464 ms |
+| BTC-EUR | 731 | 2026-12-05 | 38.902,81 EUR | −7,11 % | −28,21 % | −42,48 % | −47,84 % | 503 ms |
 
-**Things I expect:**
-- Yahoo sometimes rate-limits datacenter IPs (`YFRateLimitError` / 429). If that happens only occasionally, the "keep previous value" resilience rule covers it.
-- Stooq now often asks for an API key or a captcha on CSV downloads. Treat it as a "maybe" until the run shows otherwise.
-- If Yahoo fails consistently, the next candidates are **Twelve Data free** (800 calls/day, covers indices, FX, BTC and most EU ETFs) and **Alpha Vantage free** (25 calls/day, too low for 8 tickers × 48 runs, but fine if history is cached and only the latest price is fetched).
+- All 8 instruments return about 2 years of daily closes, enough for YTD in January and a 1-year history.
+- **Stooq: FAIL.** HTTP 403 for every symbol from Netlify, so it's no longer a usable fallback.
+- **Build notes:**
+  - Use `meta.regularMarketPrice` as the "last" price. The last daily bar can lag, as EUR/USD shows.
+  - Cache the function response for 15 min, so Yahoo is called about 4 times an hour.
+  - Store the last good value per instrument (Netlify Blobs) and show it with an error flag if Yahoo fails.
+- **Contingency** if Yahoo starts blocking Netlify: Twelve Data free tier (needs a free API key).
+- **Still open:** stability over days. The cached design keeps traffic to Yahoo very low. Spot-checking 3 figures against a public source is part of acceptance testing.
 
-## S2 — News feeds: how to run, what to look at
+## S2 — News feeds: PASS
 
-The same script checks the three Google News queries from §6. For De Tijd it:
-- scans the homepage for `<link rel="alternate" type="application/rss+xml">`, and
-- tries a list of likely `/rss/...` URLs.
+| Feed | HTTP | Items | < 24 h | Newest |
+|---|---|---|---|---|
+| Reuters (Google News) | 200 | 100 | 100 | 94 min |
+| Bloomberg (Google News) | 200 | 100 | 98 | 82 min |
+| De Tijd (Google News) | 200 | 100 | 98 | 48 min |
+| De Tijd `/rss/nieuws.xml` | 200 | 10 | 10 | 197 min |
+| De Tijd `/rss/ondernemen.xml` | 200 | 10 | 10 | 296 min |
+| De Tijd `/rss/markten_live.xml` | 200 | 10 | 8 | 1011 min (Saturday) |
+| De Tijd `/rss/top_stories.xml`, `/rss/beleggen.xml` | 404 | – | – | – |
 
-Each feed reports the item count, how many items are under 24 h old, and the 3 newest titles (with the " - Source" suffix stripped).
-
-**Pass criteria:** each feed returns HTTP 200 with at least 5 items under 24 h old. If a native De Tijd feed passes, it replaces the Google News query for De Tijd.
+- The homepage doesn't advertise feeds, but `/rss/<section>.xml` works for several sections.
+- **Decision:**
+  - De Tijd column: native RSS, merging `nieuws.xml` and `markten_live.xml`, de-duplicated by title, newest first. Fall back to the Google News query if both fail.
+  - Reuters and Bloomberg: the Google News queries as specified.
+- **Build note:** some Google News titles still end in " - De Tijd" after one strip. Strip the suffix using the item's `<source>` name, repeating until none is left.
 
 ## S4 — TV browser check (your part)
 
@@ -61,6 +78,13 @@ Please report:
 
 **Decision gate:** if point 2 or point 3 fails, we use option B (packaged Tizen app). Otherwise option A (bookmark in the browser).
 
-## Next step after the report
+## Architecture (revised)
 
-With the S1/S2 job summaries and your S4 answers, I'll build the real `index.html`, `config.json`, `fetch_data.py` and `update.yml`, and delete the spike workflow.
+GitHub Actions is unavailable (account billing lock), so the pipeline moves to Netlify (free plan, auto-deploys from this repo):
+
+| Spec item | Replaced by |
+|---|---|
+| GitHub Pages | Netlify static hosting |
+| `update.yml` + `fetch_data.py` every 20–30 min | Netlify Function `/api/data`. It fetches Yahoo and the feeds, is cached for 15 min and keeps the last good values in Netlify Blobs. |
+| `pandas_market_calendars` at runtime | `sessions.json`, generated with `spikes/spike_data.py` logic and committed. Regenerate yearly. |
+
