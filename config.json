@@ -7,17 +7,68 @@
   },
   "rotation": {
     "seconds": 40,
-    "views": ["markets", "news", "charts"]
+    "views": [
+      "charts",
+      "news"
+    ]
   },
   "instruments": [
-    { "id": "msci-world", "label": "MSCI World", "sub": "iShares IWDA · EUR", "ticker": "IWDA.AS", "decimals": 2 },
-    { "id": "em", "label": "Emerging Markets", "sub": "iShares EMIM · EUR", "ticker": "EMIM.AS", "decimals": 2 },
-    { "id": "sp500", "label": "S&P 500", "sub": "Index · USD", "ticker": "^GSPC", "decimals": 2 },
-    { "id": "ndx", "label": "Nasdaq 100", "sub": "Index · USD", "ticker": "^NDX", "decimals": 2 },
-    { "id": "gold", "label": "Gold", "sub": "Futures · USD/oz", "ticker": "GC=F", "decimals": 2 },
-    { "id": "brent", "label": "Brent", "sub": "Futures · USD/bbl", "ticker": "BZ=F", "decimals": 2 },
-    { "id": "eurusd", "label": "EUR/USD", "sub": "FX", "ticker": "EURUSD=X", "decimals": 4 },
-    { "id": "btc", "label": "Bitcoin", "sub": "BTC · EUR", "ticker": "BTC-EUR", "decimals": 0 }
+    {
+      "id": "msci-world",
+      "label": "MSCI World",
+      "sub": "iShares IWDA · EUR",
+      "ticker": "IWDA.AS",
+      "decimals": 2
+    },
+    {
+      "id": "em",
+      "label": "Emerging Markets",
+      "sub": "iShares EMIM · EUR",
+      "ticker": "EMIM.AS",
+      "decimals": 2
+    },
+    {
+      "id": "sp500",
+      "label": "S&P 500",
+      "sub": "Index · USD",
+      "ticker": "^GSPC",
+      "decimals": 2
+    },
+    {
+      "id": "ndx",
+      "label": "Nasdaq 100",
+      "sub": "Index · USD",
+      "ticker": "^NDX",
+      "decimals": 2
+    },
+    {
+      "id": "gold",
+      "label": "Gold",
+      "sub": "Futures · USD/oz",
+      "ticker": "GC=F",
+      "decimals": 2
+    },
+    {
+      "id": "brent",
+      "label": "Brent",
+      "sub": "Futures · USD/bbl",
+      "ticker": "BZ=F",
+      "decimals": 2
+    },
+    {
+      "id": "eurusd",
+      "label": "EUR/USD",
+      "sub": "FX",
+      "ticker": "EURUSD=X",
+      "decimals": 4
+    },
+    {
+      "id": "btc",
+      "label": "Bitcoin",
+      "sub": "BTC · EUR",
+      "ticker": "BTC-EUR",
+      "decimals": 0
+    }
   ],
   "news": {
     "perGroup": 7,
@@ -26,19 +77,34 @@
         "id": "intl",
         "title": "International",
         "feeds": [
-          { "source": "Reuters", "url": "https://news.google.com/rss/search?q=site:reuters.com+business+when:1d&hl=en-US&gl=US&ceid=US:en" },
-          { "source": "Bloomberg", "url": "https://news.google.com/rss/search?q=site:bloomberg.com+markets+when:1d&hl=en-US&gl=US&ceid=US:en" }
+          {
+            "source": "Reuters",
+            "url": "https://news.google.com/rss/search?q=site:reuters.com+business+when:1d&hl=en-US&gl=US&ceid=US:en"
+          },
+          {
+            "source": "Bloomberg",
+            "url": "https://news.google.com/rss/search?q=site:bloomberg.com+markets+when:1d&hl=en-US&gl=US&ceid=US:en"
+          }
         ]
       },
       {
         "id": "be",
         "title": "Belgium",
         "feeds": [
-          { "source": "De Tijd", "url": "https://www.tijd.be/rss/nieuws.xml" },
-          { "source": "De Tijd", "url": "https://www.tijd.be/rss/markten_live.xml" }
+          {
+            "source": "De Tijd",
+            "url": "https://www.tijd.be/rss/nieuws.xml"
+          },
+          {
+            "source": "De Tijd",
+            "url": "https://www.tijd.be/rss/markten_live.xml"
+          }
         ],
         "fallback": [
-          { "source": "De Tijd", "url": "https://news.google.com/rss/search?q=site:tijd.be+when:1d&hl=nl&gl=BE&ceid=BE:nl" }
+          {
+            "source": "De Tijd",
+            "url": "https://news.google.com/rss/search?q=site:tijd.be+when:1d&hl=nl&gl=BE&ceid=BE:nl"
+          }
         ]
       }
     ]

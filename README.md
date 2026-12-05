@@ -2,7 +2,7 @@
 
 Full-screen market dashboard for the living-room TV. Live at **https://our-tv-dashboard.netlify.app/**
 
-- **Views (40 s each):** Markets table · News (International / Belgium) · YTD charts.
+- **Views (40 s each):** Charts (YTD chart + Day/Week/Month/YTD per instrument) · News (International / Belgium). The Markets table view still exists; add `"markets"` to `rotation.views` in `config.json` to bring it back.
 - **Header:** clock, weather for Merendree (Open-Meteo), and Euronext / Wall St / Crypto status.
 - **Remote:** ◀ ▶ switch views, OK = fullscreen.
 

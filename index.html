@@ -84,7 +84,12 @@
   .card .top { display: flex; justify-content: space-between; align-items: baseline; gap: .6vw; }
   .card .l { font-size: 1.7vw; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .card .chip { font-size: 1.4vw; color: var(--muted); border: 1px solid var(--line); border-radius: .4vw; padding: 0 .5vw; }
-  .card .vals { display: flex; flex-direction: column; margin: .2vw 0 .5vw; line-height: 1.15; }
+  .card .vals { display: flex; justify-content: space-between; align-items: flex-end; margin: .15vw 0 .3vw; line-height: 1.1; }
+  .card .ytd { text-align: right; }
+  .card .ytd small, .card .chg small { display: block; font-size: 1.4vw; color: var(--muted); font-weight: 500; }
+  .card .chgs { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4vw; padding: .35vw 0 .45vw; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin-bottom: .5vw; line-height: 1.1; }
+  .card .chg { font-size: 1.7vw; font-weight: 600; }
+  .card .chg:nth-child(2) { text-align: center; } .card .chg:nth-child(3) { text-align: right; }
   .card .px { font-size: 2.2vw; font-weight: 500; }
   .card .pct { font-size: 2vw; font-weight: 600; }
   .card .chart { flex: 1; min-height: 0; }
@@ -143,7 +148,7 @@ var STALE_AFTER = 2 * 60 * 60 * 1000;
 var VIEW_NAMES = { markets: 'Markets', news: 'News', charts: 'Charts' };
 var DEFAULT_LOCATION = { lat: 51.079, lon: 3.564, timezone: 'Europe/Brussels' };
 
-var state = { data: null, weather: null, view: 0, views: ['markets', 'news', 'charts'], seconds: 40, timer: null, sample: false };
+var state = { data: null, weather: null, view: 0, views: ['charts', 'news'], seconds: 40, timer: null, sample: false };
 
 function $(id) { return document.getElementById(id); }
 function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -328,8 +333,12 @@ function renderChartsView() {
       pts = prevEnd ? [prevEnd].concat(ytd) : ytd;
     }
     var trend = pts.length > 1 ? (pts[pts.length - 1][1] / pts[0][1] - 1) * 100 : c.ytd;
-    return '<div class="card"><div class="top"><span class="l">' + esc(i.label) + '</span><span class="chip">' + label + '</span></div>' +
-      '<div class="vals"><span class="px">' + fmtNum(i.last, i.decimals) + '</span><span class="pct ' + cls(c.ytd) + '">' + fmtPct(c.ytd) + ' <span class="muted" style="font-size:1.4vw;font-weight:500">YTD</span></span></div>' +
+    return '<div class="card"><div class="top"><span class="l">' + esc(i.label) + '</span>' + (label === '3M' ? '<span class="chip">3M chart</span>' : '') + '</div>' +
+      '<div class="vals"><span class="px">' + fmtNum(i.last, i.decimals) + '</span>' +
+      '<span class="ytd"><small>YTD</small><span class="pct ' + cls(c.ytd) + '">' + fmtPct(c.ytd) + '</span></span></div>' +
+      '<div class="chgs">' + [['d', 'Day'], ['w', 'Week'], ['m', 'Month']].map(function (k) {
+        return '<span class="chg ' + cls(c[k[0]]) + '"><small>' + k[1] + '</small>' + fmtPct(c[k[0]]) + '</span>';
+      }).join('') + '</div>' +
       '<div class="chart">' + lineSvg(pts, 300, 120, colorFor(trend), { area: true, baseline: true, width: 2.5 }) + '</div>' +
       (i.error ? '<div class="stale">not updated</div>' : '') + '</div>';
   }).join('') + '</div>';
@@ -430,7 +439,7 @@ function sampleData() {
     var b = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate()) - bxOffsetH(now + dd * DAY) * 36e5;
     sess.euronext.push([b + 9 * 36e5, b + 17.5 * 36e5]); sess.nyse.push([b + 15.5 * 36e5, b + 22 * 36e5]);
   }
-  return { generated: now - 12 * 60000, instruments: instruments, sessions: sess, location: DEFAULT_LOCATION, rotation: { seconds: 40, views: ['markets', 'news', 'charts'] },
+  return { generated: now - 12 * 60000, instruments: instruments, sessions: sess, location: DEFAULT_LOCATION, rotation: { seconds: 40, views: ['charts', 'news'] },
     news: [{ id: 'intl', title: 'International', items: items(heads, ['Reuters', 'Bloomberg']) }, { id: 'be', title: 'Belgium', items: items(be, ['De Tijd']) }] };
 }
 
