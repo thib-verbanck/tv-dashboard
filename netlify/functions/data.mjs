@@ -184,6 +184,8 @@ export async function build(prev) {
     sessions: upcomingSessions(now),
     sessionsCover: sessions.generated,
     location: cfg.location,
+    night: cfg.night,
+    solar: cfg.solar,
     rotation: cfg.rotation,
     errors,
   };

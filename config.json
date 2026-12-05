@@ -9,6 +9,7 @@
     "seconds": 40,
     "views": [
       "charts",
+      "weather",
       "news"
     ]
   },
@@ -108,5 +109,19 @@
         ]
       }
     ]
+  },
+  "night": {
+    "from": "23:00",
+    "to": "06:30"
+  },
+  "waste": {
+    "language": "nl"
+  },
+  "solar": {
+    "_note": "Fill in your installation: kWp = total panel power, tilt in degrees (0 = flat), azimuth: 0 = south, -90 = east, 90 = west",
+    "kwp": 4.0,
+    "tilt": 35,
+    "azimuth": 0,
+    "performance": 0.85
   }
 }
