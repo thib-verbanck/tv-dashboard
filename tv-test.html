@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TV browser test (S4)</title>
+<style>
+  html, body { margin: 0; background: #0b0e14; color: #e6e9ef; cursor: none;
+    font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  body { padding: 2vw 3vw; font-size: 1.4vw; }
+  h1 { font-size: 2vw; margin: 0 0 1vw; font-weight: 600; }
+  #clock { font-size: 4.5vw; font-weight: 300; line-height: 1; }
+  #uptime { font-size: 2.2vw; color: #9fb3c8; margin: .5vw 0 1.5vw; }
+  .grid { display: flex; gap: 3vw; }
+  .col { flex: 1; }
+  .col.wide { flex: 1.6; }
+  #tests { column-count: 2; column-gap: 2vw; font-size: 1.15vw; }
+  .row { display: flex; justify-content: space-between; padding: .2vw .4vw; border-bottom: 1px solid #222a36; break-inside: avoid; }
+  table { border-collapse: collapse; width: 100%; }
+  td { padding: .25vw .6vw; border-bottom: 1px solid #222a36; }
+  .ok { color: #3ddc84; font-weight: 700; }
+  .bad { color: #ff5c5c; font-weight: 700; }
+  .muted { color: #8892a0; }
+  #ua { font-family: monospace; font-size: 1.1vw; word-break: break-all; color: #c9d4e3; }
+  #pulse { display: inline-block; width: 1.4vw; height: 1.4vw; border-radius: 50%;
+    background: #3ddc84; animation: blink 2s infinite; vertical-align: middle; }
+  @keyframes blink { 50% { opacity: .15; } }
+  #log { font-family: monospace; font-size: 1vw; color: #c9d4e3; max-height: 12vw; overflow: hidden; }
+</style>
+</head>
+<body>
+<h1>TV browser test (S4) <span id="pulse"></span> <span class="muted">Press OK/Enter to try fullscreen</span></h1>
+<div id="clock">--:--:--</div>
+<div id="uptime">Running for 0 min · loaded --:--</div>
+<div class="grid">
+  <div class="col wide">
+    <div id="tests"></div>
+  </div>
+  <div class="col">
+    <p><b>User agent</b></p>
+    <div id="ua"></div>
+    <p><b>Screen</b>: <span id="scr"></span></p>
+    <p><b>Fullscreen</b>: <span id="fs">not tried yet</span></p>
+    <p><b>Visibility / key / error log</b></p>
+    <div id="log"></div>
+  </div>
+</div>
+<script>
+// Deliberately ES5 so this page runs on any browser and can report what fails.
+var loaded = new Date();
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+function hm(d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+var logLines = [];
+function log(s) {
+  logLines.unshift(hm(new Date()) + '  ' + s);
+  if (logLines.length > 12) logLines.length = 12;
+  document.getElementById('log').innerHTML = logLines.join('<br>');
+}
+window.onerror = function (msg, src, line) { log('ERROR: ' + msg + ' (line ' + line + ')'); };
+
+document.getElementById('ua').textContent = navigator.userAgent;
+document.getElementById('scr').textContent = window.innerWidth + '×' + window.innerHeight +
+  ' viewport, screen ' + screen.width + '×' + screen.height + ', DPR ' + (window.devicePixelRatio || 1);
+
+function tick() {
+  var d = new Date();
+  document.getElementById('clock').textContent = hm(d) + ':' + pad(d.getSeconds());
+  var min = Math.floor((d - loaded) / 60000);
+  document.getElementById('uptime').textContent = 'Running for ' + min + ' min (' +
+    Math.floor(min / 60) + ' h ' + (min % 60) + ' m) · loaded ' + hm(loaded);
+}
+setInterval(tick, 1000); tick();
+
+// Feature tests: each snippet is compiled separately so a syntax error only fails that row.
+var tests = [
+  ['let / const', 'let a = 1; const b = 2; return a + b === 3;'],
+  ['Arrow functions', 'var f = (x) => x * 2; return f(2) === 4;'],
+  ['Template literals', 'var x = 1; return `a${x}` === "a1";'],
+  ['Destructuring + default params', 'var f = ({a}, b = 2) => a + b; return f({a: 1}) === 3;'],
+  ['Spread / rest (arrays)', 'var a = [1, 2]; return Math.max(...a) === 2;'],
+  ['Classes', 'class A { m() { return 1; } } return new A().m() === 1;'],
+  ['Promise', 'return typeof Promise === "function";'],
+  ['async / await (ES2017)', 'var f = async function () { await null; return 1; }; return typeof f === "function";'],
+  ['Object.entries / values (ES2017)', 'return Object.entries({a: 1})[0][1] === 1 && Object.values({a: 2})[0] === 2;'],
+  ['String.padStart (ES2017)', 'return "5".padStart(2, "0") === "05";'],
+  ['Object spread (ES2018)', 'var o = {...{a: 1}}; return o.a === 1;'],
+  ['Promise.finally (ES2018)', 'return typeof Promise.prototype.finally === "function";'],
+  ['Array.flat (ES2019)', 'return [[1], [2]].flat().length === 2;'],
+  ['Optional chaining ?. (ES2020)', 'var o = null; return o?.x === undefined;'],
+  ['Nullish ?? (ES2020)', 'return (null ?? 1) === 1;'],
+  ['fetch API', 'return typeof fetch === "function";'],
+  ['AbortController', 'return typeof AbortController === "function";'],
+  ['Intl.NumberFormat nl-BE', 'return new Intl.NumberFormat("nl-BE").format(1234.5) === "1.234,5";'],
+  ['requestAnimationFrame', 'return typeof requestAnimationFrame === "function";'],
+  ['Inline SVG', 'return !!document.createElementNS("http://www.w3.org/2000/svg", "svg").createSVGRect;'],
+  ['CSS vw units', 'var d = document.createElement("div"); d.style.width = "10vw"; return d.style.width === "10vw";'],
+  ['CSS flex gap', 'return !!(window.CSS && CSS.supports && CSS.supports("gap", "1px"));'],
+  ['CSS grid', 'return !!(window.CSS && CSS.supports && CSS.supports("display", "grid"));'],
+  ['Fullscreen API present', 'var e = document.documentElement; return !!(e.requestFullscreen || e.webkitRequestFullscreen);'],
+  ['localStorage (not required)', 'localStorage.setItem("t", "1"); return localStorage.getItem("t") === "1";']
+];
+var rows = '', fails = [];
+for (var i = 0; i < tests.length; i++) {
+  var ok = false, err = '';
+  try { ok = !!(new Function(tests[i][1]))(); } catch (e) { err = e && e.name ? e.name : 'error'; }
+  if (!ok) fails.push(tests[i][0]);
+  rows += '<div class="row"><span>' + tests[i][0] + '</span><span class="' + (ok ? 'ok">PASS' : 'bad">FAIL ' + err) + '</span></div>';
+}
+rows = '<div class="row"><b>Summary</b><span class="' + (fails.length ? 'bad' : 'ok') + '">' +
+  (tests.length - fails.length) + '/' + tests.length + ' pass</span></div>' + rows;
+document.getElementById('tests').innerHTML = rows;
+
+// Fullscreen on OK/Enter (keyCode 13) or click.
+function goFullscreen() {
+  var e = document.documentElement, fn = e.requestFullscreen || e.webkitRequestFullscreen;
+  var out = document.getElementById('fs');
+  if (!fn) { out.innerHTML = '<span class="bad">API not available</span>'; return; }
+  try {
+    var r = fn.call(e);
+    out.textContent = 'requested…';
+    if (r && r.then) r.then(function () {}, function (er) {
+      out.innerHTML = '<span class="bad">rejected: ' + (er && er.message) + '</span>';
+    });
+  } catch (er) { out.innerHTML = '<span class="bad">threw: ' + er.message + '</span>'; }
+}
+function fsChange() {
+  var on = !!(document.fullscreenElement || document.webkitFullscreenElement);
+  document.getElementById('fs').innerHTML = on ? '<span class="ok">ACTIVE</span> (is the browser bar gone?)' : 'off';
+  log('fullscreen ' + (on ? 'on' : 'off'));
+}
+document.addEventListener('fullscreenchange', fsChange);
+document.addEventListener('webkitfullscreenchange', fsChange);
+document.addEventListener('keydown', function (ev) {
+  log('key ' + (ev.key || '') + ' code ' + ev.keyCode);
+  if (ev.keyCode === 13) goFullscreen();
+});
+document.addEventListener('click', goFullscreen);
+document.addEventListener('visibilitychange', function () { log('visibility ' + document.visibilityState); });
+log('page loaded');
+</script>
+</body>
+</html>
