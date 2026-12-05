@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TV browser test (S4)</title>
 <style>
-  html, body { margin: 0; background: #0b0e14; color: #e6e9ef; cursor: none;
+  html, body { margin: 0; background: #0b0e14; color: #e6e9ef;
     font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
   body { padding: 2vw 3vw; font-size: 1.4vw; }
   h1 { font-size: 2vw; margin: 0 0 1vw; font-weight: 600; }
@@ -25,11 +25,17 @@
   #pulse { display: inline-block; width: 1.4vw; height: 1.4vw; border-radius: 50%;
     background: #3ddc84; animation: blink 2s infinite; vertical-align: middle; }
   @keyframes blink { 50% { opacity: .15; } }
+  #fsbar { margin: 0 0 1vw; font-size: 1.6vw; }
+  #fsbtn { font-size: 2vw; padding: .6vw 2vw; border-radius: .6vw; border: .2vw solid #6aa8ff;
+    background: #1d3a66; color: #fff; cursor: pointer; margin-right: 1.5vw; }
+  #fsbtn:focus { outline: .3vw solid #ffd54a; }
   #log { font-family: monospace; font-size: 1vw; color: #c9d4e3; max-height: 12vw; overflow: hidden; }
 </style>
 </head>
 <body>
-<h1>TV browser test (S4) <span id="pulse"></span> <span class="muted">Press OK/Enter to try fullscreen</span></h1>
+<h1>TV browser test (S4) <span id="pulse"></span></h1>
+<div id="fsbar"><button id="fsbtn" type="button">Go fullscreen</button>
+  <span id="fsbig">Point at the button and press OK on the remote.</span></div>
 <div id="clock">--:--:--</div>
 <div id="uptime">Running for 0 min · loaded --:--</div>
 <div class="grid">
@@ -114,6 +120,7 @@ document.getElementById('tests').innerHTML = rows;
 function goFullscreen() {
   var e = document.documentElement, fn = e.requestFullscreen || e.webkitRequestFullscreen;
   var out = document.getElementById('fs');
+  log('fullscreen requested');
   if (!fn) { out.innerHTML = '<span class="bad">API not available</span>'; return; }
   try {
     var r = fn.call(e);
@@ -137,6 +144,8 @@ document.addEventListener('keydown', function (ev) {
 document.addEventListener('click', goFullscreen);
 document.addEventListener('visibilitychange', function () { log('visibility ' + document.visibilityState); });
 log('page loaded');
+document.getElementById('fsbtn').focus();
+setInterval(function () { document.getElementById('fsbig').innerHTML = 'Status: ' + document.getElementById('fs').innerHTML; }, 500);
 </script>
 </body>
 </html>
