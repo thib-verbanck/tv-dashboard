@@ -111,6 +111,7 @@
     display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-12deg);
     font-size: 9vw; font-weight: 800; color: rgba(255, 181, 71, .16); pointer-events: none; letter-spacing: .1em; white-space: nowrap;
   }
+  #debugKey { position: fixed; top: 1vw; left: 50%; transform: translateX(-50%); background: #ffb547; color: #000; padding: .3vw 1vw; border-radius: .4vw; font-size: 1.6vw; z-index: 9; }
   #loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 2vw; color: var(--muted); }
 </style>
 </head>
@@ -453,13 +454,34 @@ function updateFsHint() {
   var e = document.documentElement, can = !!(e.requestFullscreen || e.webkitRequestFullscreen);
   $('fsHint').style.display = can && !fsElement() ? 'inline' : 'none';
 }
-document.addEventListener('keydown', function (ev) {
+// Remote control. The Samsung browser may keep the arrow keys for its own pointer,
+// so several keys are accepted, and OK/click on the left or right edge also switches views.
+var NEXT_KEYS = { ArrowRight: 1, Right: 1, ArrowDown: 1, Down: 1, ChannelDown: 1, MediaFastForward: 1, MediaTrackNext: 1 };
+var PREV_KEYS = { ArrowLeft: 1, Left: 1, ArrowUp: 1, Up: 1, ChannelUp: 1, MediaRewind: 1, MediaTrackPrevious: 1 };
+var NEXT_CODES = { 39: 1, 40: 1, 428: 1, 417: 1, 10233: 1 };
+var PREV_CODES = { 37: 1, 38: 1, 427: 1, 412: 1, 10232: 1 };
+var DEBUG = /[?&]debug\b/.test(location.search);
+function debugKey(text) {
+  if (!DEBUG) return;
+  var el = $('debugKey');
+  if (!el) { el = document.createElement('div'); el.id = 'debugKey'; document.body.appendChild(el); }
+  el.textContent = text;
+}
+window.addEventListener('keydown', function (ev) {
   var k = ev.key, c = ev.keyCode;
-  if (k === 'ArrowRight' || c === 39) { showView(state.view + 1); ev.preventDefault(); }
-  else if (k === 'ArrowLeft' || c === 37) { showView(state.view - 1); ev.preventDefault(); }
-  else if (k === 'Enter' || c === 13) { goFullscreen(); ev.preventDefault(); }
+  debugKey('key "' + k + '" code ' + c);
+  if (NEXT_KEYS[k] || NEXT_CODES[c]) { showView(state.view + 1); ev.preventDefault(); }
+  else if (PREV_KEYS[k] || PREV_CODES[c]) { showView(state.view - 1); ev.preventDefault(); }
+  else if (k === 'Enter' || c === 13) { goFullscreen(); }
+}, true);
+function canFullscreen() { var e = document.documentElement; return !!(e.requestFullscreen || e.webkitRequestFullscreen); }
+document.addEventListener('click', function (ev) {
+  var x = ev.clientX / window.innerWidth;
+  debugKey('click at ' + Math.round(x * 100) + '%');
+  if (x < 0.3) showView(state.view - 1);
+  else if (x > 0.7) showView(state.view + 1);
+  if (canFullscreen() && !fsElement()) goFullscreen();
 });
-document.addEventListener('click', goFullscreen);
 document.addEventListener('fullscreenchange', updateFsHint);
 document.addEventListener('webkitfullscreenchange', updateFsHint);
 
