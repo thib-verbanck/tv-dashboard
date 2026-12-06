@@ -6,8 +6,10 @@
 // Cached for 6 hours; on failure the last good result is served with `error`.
 import cfg from "../../config.json" with { type: "json" };
 
-const API = "https://api.fostplus.be/recycle-public/app/v1";
-const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
+// Since Aug 2026 Fost Plus serves a public endpoint that only needs the x-consumer header
+// (the old /app/v1 secret + access-token flow was retired).
+const API = "https://api.fostplus.be/recyclecms/public/v1";
+const HEADERS = { "x-consumer": "recycleapp.be", "Accept": "application/json", "User-Agent": "HomeDashboard/1.0" };
 const CACHE_H = 6;
 
 let memory = null;
@@ -21,48 +23,42 @@ async function store() {
   }
 }
 
-async function getText(url, headers) {
-  const r = await fetch(url, { headers: { "User-Agent": UA, ...headers }, signal: AbortSignal.timeout(8000) });
-  if (!r.ok) throw new Error(`HTTP ${r.status} for ${url.replace(API, "")}`);
-  return r.text();
-}
-
-// The public web app embeds its API secret in its main JS bundle.
-async function findSecret() {
-  const home = await getText("https://www.recycleapp.be/");
-  const scripts = [...home.matchAll(/src="([^"]*\.js)"/g)].map((m) => new URL(m[1], "https://www.recycleapp.be/").href);
-  for (const src of scripts.reverse()) {
-    const js = await getText(src).catch(() => "");
-    const m = js.match(/secret\s*:\s*"([^"]{20,})"/);
-    if (m) return m[1];
-  }
-  throw new Error("secret not found on recycleapp.be");
+async function getJson(path, params, method = "GET") {
+  const url = `${API}/${path}?` + new URLSearchParams(params).toString();
+  const r = await fetch(url, { method, headers: HEADERS, signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error(`HTTP ${r.status} for ${path}`);
+  return r.json();
 }
 
 const iso = (d) => d.toISOString().slice(0, 10);
+const norm = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
 
 export async function fetchCollections({ zip, street, house, lang }) {
-  const secret = await findSecret();
-  const tok = JSON.parse(await getText(`${API}/access-token`, { "x-consumer": "recycleapp.be", "x-secret": secret }));
-  const h = { "x-consumer": "recycleapp.be", Authorization: tok.accessToken };
-  const zips = JSON.parse(await getText(`${API}/zipcodes?q=${encodeURIComponent(zip)}`, h)).items || [];
+  const zips = ((await getJson("zipcodes", { q: zip })).items || []).filter((z) => z.available !== false);
   if (!zips.length) throw new Error(`zip ${zip} not found`);
-  const zipId = zips[0].id;
-  const streets = JSON.parse(await getText(`${API}/streets?q=${encodeURIComponent(street)}&zipcodes=${encodeURIComponent(zipId)}`, h)).items || [];
-  if (!streets.length) throw new Error(`street not found for ${zip}`);
-  const streetId = streets[0].id;
+  let streetItem = null, zipItem = null;
+  for (const z of zips) {
+    const items = (await getJson("streets", { q: street, zipcodes: z.id }, "POST")).items || [];
+    const exact = items.find((it) => norm(it.name) === norm(street) ||
+      Object.values(it.names || {}).some((n) => norm(n) === norm(street)));
+    if (exact || (items.length && !streetItem)) { streetItem = exact || items[0]; zipItem = z; }
+    if (exact) break;
+  }
+  if (!streetItem) throw new Error(`street not found for ${zip}`);
   const from = new Date(), until = new Date(Date.now() + 42 * 864e5);
-  const col = JSON.parse(await getText(`${API}/collections?zipcodeId=${encodeURIComponent(zipId)}&streetId=${encodeURIComponent(streetId)}` +
-    `&houseNumber=${encodeURIComponent(house || "1")}&fromDate=${iso(from)}&untilDate=${iso(until)}&size=100`, h));
+  const col = await getJson("collections", {
+    zipcodeId: zipItem.id, streetId: streetItem.id, houseNumber: house || "1",
+    fromDate: iso(from), untilDate: iso(until), size: "200",
+  });
   const byDate = new Map();
   for (const it of col.items || []) {
     if (it.type && it.type !== "collection") continue;
-    const f = it.fraction || {};
-    const names = f.name || {};
+    if (it.exception && it.exception.replacedBy) continue;
+    const f = it.fraction || {}, names = f.name || {};
     const date = String(it.timestamp || "").slice(0, 10);
     if (!date) continue;
     if (!byDate.has(date)) byDate.set(date, []);
-    byDate.get(date).push({ name: names[lang] || names.nl || names.en || "?", color: f.color || "#888888" });
+    byDate.get(date).push({ name: names[lang] || names.nl || names.en || names.fr || "?", color: f.color || "#888888" });
   }
   return [...byDate.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([date, items]) => ({ date, items }));
 }

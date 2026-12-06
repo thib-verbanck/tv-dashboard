@@ -329,37 +329,40 @@ function solarDay(isoDate) {
   if (!hours.length) return null;
   var total = hours.reduce(function (a, x) { return a + x.kw; }, 0), peakI = 0;
   hours.forEach(function (x, i) { if (x.kw > hours[peakI].kw) peakI = i; });
-  var peak = hours[peakI].kw, a = peakI, b = peakI;
-  if (peak >= 0.1 * s.kwp) {
+  var peak = hours[peakI].kw, a = peakI, b = peakI, last = -1;
+  hours.forEach(function (x) { if (x.kw >= 0.02 * s.kwp) last = x.h; });
+  if (peak >= 0.04 * s.kwp) {
     while (a > 0 && hours[a - 1].kw >= 0.6 * peak) a--;
     while (b < hours.length - 1 && hours[b + 1].kw >= 0.6 * peak) b++;
   }
   var perKwp = total / s.kwp;
   return {
     date: isoDate, hours: hours, total: total, peak: peak,
-    good: peak >= 0.1 * s.kwp, from: hours[a].h, to: hours[b].h + 1,
+    good: peak >= 0.04 * s.kwp, strong: peak >= 0.15 * s.kwp, from: hours[a].h, to: hours[b].h + 1, end: last + 1,
     word: perKwp >= 3.5 ? 'Sunny day' : perKwp >= 1.5 ? 'Some sun' : 'Little sun'
   };
 }
 function windowText(sd) { return sd.good ? pad(sd.from) + ':00–' + pad(sd.to) + ':00' : 'no good window'; }
 function solarFocus() {
-  // Today while the best window hasn't passed yet, otherwise tomorrow.
+  // Today as long as the panels are still producing today, then tomorrow.
   var today = solarDay(bxDay(Date.now())), tomorrow = solarDay(bxDay(Date.now() + 864e5));
   var h = bx(Date.now()).getUTCHours();
-  if (today && today.good && h < today.to) return { day: today, label: 'Today', other: tomorrow, otherLabel: 'Tomorrow' };
-  return { day: tomorrow || today, label: tomorrow ? 'Tomorrow' : 'Today', other: null };
+  if (today && h < Math.max(today.end, 12)) return { day: today, label: 'Today', other: tomorrow, otherLabel: 'Tomorrow', passed: today.good && h >= today.to };
+  return { day: tomorrow || today, label: tomorrow ? 'Tomorrow' : 'Today', other: null, passed: false };
 }
 function renderSolarPill() {
   var el = $('solarPill'), f = solarFocus();
   if (!f.day) { el.className = 'pill'; return; }
   el.className = 'pill on';
-  el.innerHTML = '<span class="dot sun"></span><b>Sun power</b><span>' + (f.day.good ? f.label + ' best ' + windowText(f.day) : f.label + ': little sun') + '</span>';
+  var txt = !f.day.good ? f.label + ': little sun' : f.passed ? 'Today: best window over' : f.label + (f.day.strong ? ' best ' : ' (weak) ') + windowText(f.day);
+  el.innerHTML = '<span class="dot sun"></span><b>Sun power</b><span>' + txt + '</span>';
 }
 function solarCardHtml() {
   var f = solarFocus(), sd = f.day;
   if (!sd) return '<div class="card wcard"><h3>Sun power</h3><div class="empty">No solar forecast</div></div>';
   var html = '<div class="card wcard"><h3>Sun power · ' + f.label.toLowerCase() + '</h3><div class="src">' + fmtNum(solarCfg().kwp, 1) + ' kWp</div>' +
-    '<div class="wbig sun">' + (sd.good ? 'Best ' + windowText(sd) + ' · ~' + fmtNum(sd.peak, 1) + ' kW' : 'Little sun · use the grid wisely') + '</div>';
+    '<div class="wbig sun">' + (!sd.good ? 'Little sun ' + f.label.toLowerCase() :
+      (f.passed ? 'Best window was ' : sd.strong ? 'Best ' : 'Weak sun · best ') + windowText(sd) + ' · ~' + fmtNum(sd.peak, 1) + ' kW') + '</div>';
   var hrs = sd.hours.filter(function (x) { return x.h >= 6 && x.h <= 20; }), n = hrs.length, W = 600, H = 120;
   var max = Math.max(solarCfg().kwp * 0.6, sd.peak), bars = '';
   hrs.forEach(function (x, i) {
