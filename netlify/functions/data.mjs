@@ -211,6 +211,10 @@ export default async (req) => {
   } else {
     snap = { ...prev, sessions: upcomingSessions(Date.now()) };
   }
+  // ?lite leaves out the price history: the page fetches that only at (re)load and adds new prices itself.
+  if (new URL(req.url).searchParams.has("lite")) {
+    snap = { ...snap, instruments: (snap.instruments || []).map((i) => ({ ...i, history: undefined })) };
+  }
   return new Response(JSON.stringify(snap), {
     headers: {
       "content-type": "application/json; charset=utf-8",

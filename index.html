@@ -161,7 +161,7 @@
 <script>
 'use strict';
 // Target: ES2017 (no optional chaining, no nullish coalescing, no class fields).
-var DATA_EVERY = 5 * 60 * 1000, WEATHER_EVERY = 10 * 60 * 1000, RAIN_EVERY = 5 * 60 * 1000;
+var DATA_EVERY = 15 * 60 * 1000, WEATHER_EVERY = 10 * 60 * 1000, RAIN_EVERY = 5 * 60 * 1000;
 var SOLAR_EVERY = 30 * 60 * 1000, WASTE_EVERY = 3 * 60 * 60 * 1000;
 var RELOAD_EVERY = 6 * 60 * 60 * 1000, STALE_AFTER = 2 * 60 * 60 * 1000;
 var VIEW_NAMES = { charts: 'Markets', weather: 'Weather & sun', news: 'News', markets: 'Market table' };
@@ -171,7 +171,7 @@ var RAIN_MM = 0.1; // mm/h counted as rain
 
 var state = {
   data: null, weather: null, rain: null, solar: null, waste: null, sample: false,
-  view: 0, views: ['charts', 'weather', 'news', 'news', 'news'], newsPage: 0, seconds: 40, timer: null,
+  view: 0, views: ['charts', 'weather', 'news'], newsPage: -1, newsPages: 3, seconds: 40, timer: null,
   night: { from: '23:00', to: '06:30' }, isNight: false
 };
 
@@ -561,10 +561,10 @@ function renderMarketTable() {
 }
 
 // ---------- news ----------
-// The news is split over several screens (rotation.newsPages): each page continues where the
-// previous one stopped, with as many headlines as fit; a column that runs out starts over.
+// The headlines are split into rotation.newsPages sets: each time the news screen comes up it shows
+// the next set (continuing where the last stopped, as many as fit); a column that runs out starts over.
 function renderNewsView() {
-  var groups = (state.data && state.data.news) || [], page = state.newsPage || 0, start = groups.map(function () { return 0; });
+  var groups = (state.data && state.data.news) || [], page = Math.max(state.newsPage, 0) % Math.max(1, state.newsPages), start = groups.map(function () { return 0; });
   for (var p = 0; p <= page; p++) {
     if (p > 0) start = start.map(function (s0, i) { var n = (groups[i].items || []).length; return s0 >= n ? 0 : s0; });
     var shown = renderNewsPage(groups, start);
@@ -591,12 +591,6 @@ function fitNews() {
   }
   return shown;
 }
-// "news" in the rotation becomes one screen per news page.
-function expandViews(views, pages) {
-  var out = [];
-  views.forEach(function (v) { for (var i = 0; i < (v === 'news' ? Math.max(1, pages || 1) : 1); i++) out.push(v); });
-  return out;
-}
 window.addEventListener('resize', function () { if (state.data) renderNewsView(); });
 
 function renderAll() {
@@ -616,19 +610,12 @@ function showView(idx, restart) {
   var n = state.views.length;
   state.view = ((idx % n) + n) % n;
   var cur = state.views[state.view], label = VIEW_NAMES[cur];
-  if (cur === 'news') {
-    var pages = 0, page = 0;
-    state.views.forEach(function (v, i) { if (v === 'news') { if (i < state.view) page++; pages++; } });
-    if (page !== (state.newsPage || 0)) {
-      state.newsPage = page;
-      var nv = $('v-news');
-      if (state.data && state.views[(state.view - 1 + n) % n] === 'news' && nv.className.indexOf('active') >= 0) {
-        nv.style.opacity = '0'; // news page -> next news page: fade out, swap, fade in
-        setTimeout(function () { renderNewsView(); nv.style.opacity = ''; }, 1200);
-      } else if (state.data) renderNewsView();
-    }
-    if (pages > 1) label += ' ' + (page + 1) + '/' + pages;
+  if (cur === 'news' && $('v-news').className.indexOf('active') < 0) {
+    // one news screen; each time it comes up it shows the next set of headlines (cycle of newsPages)
+    state.newsPage = (state.newsPage + 1) % Math.max(1, state.newsPages);
+    if (state.data) renderNewsView();
   }
+  if (cur === 'news' && state.newsPages > 1) label += ' · ' + (Math.max(state.newsPage, 0) + 1) + '/' + state.newsPages;
   ['charts', 'weather', 'news', 'markets'].forEach(function (v) { $('v-' + v).className = 'view' + (cur === v ? ' active' : ''); });
   $('nav').innerHTML = state.views.map(function (v, i) { return '<i class="' + (i === state.view ? 'on' : '') + '"></i>'; }).join('') +
     '<span id="viewName">' + label + '</span>';
@@ -648,7 +635,8 @@ function applyData(d) {
   state.data = d;
   if (d.night && d.night.from && d.night.to) state.night = d.night;
   if (d.rotation) {
-    var secs = Number(d.rotation.seconds), views = expandViews((d.rotation.views || []).filter(function (v) { return VIEW_NAMES[v]; }), Number(d.rotation.newsPages) || 1);
+    var secs = Number(d.rotation.seconds), views = (d.rotation.views || []).filter(function (v) { return VIEW_NAMES[v]; });
+    if (Number(d.rotation.newsPages) >= 1) state.newsPages = Math.round(Number(d.rotation.newsPages));
     var changed = (secs > 4 && secs !== state.seconds) || (views.length && views.join() !== state.views.join());
     if (secs > 4) state.seconds = secs;
     if (views.length) state.views = views;
@@ -657,12 +645,30 @@ function applyData(d) {
   renderAll();
   if (firstLoad) { loadWeather(); loadSolar(); } // location/panel settings may differ from the defaults
 }
+// Keep the history we already have and put the latest price on it (same day: replace, new day: add).
+function mergeHistory(d, prev) {
+  var old = {};
+  (prev.instruments || []).forEach(function (i) { old[i.id] = i.history || []; });
+  d.instruments.forEach(function (i) {
+    if (i.history && i.history.length) return;
+    var h = (old[i.id] || []).slice();
+    if (h.length && i.lastDate && typeof i.last === 'number') {
+      if (h[h.length - 1][0] === i.lastDate) h[h.length - 1] = [i.lastDate, i.last];
+      else if (h[h.length - 1][0] < i.lastDate) h.push([i.lastDate, i.last]);
+    }
+    i.history = h;
+  });
+  return d;
+}
 function isPreview() { return location.protocol === 'file:' || /^(localhost|127\.|192\.168\.)/.test(location.hostname) || /[?&]sample\b/.test(location.search); }
 function loadData() {
-  return fetch('/api/data?t=' + Date.now(), { cache: 'no-store' })
+  // Netlify's free plan counts requests and data: after the first load, ask without price history.
+  var lite = !!(state.data && !state.sample);
+  return fetch('/api/data?' + (lite ? 'lite&' : '') + 't=' + Date.now(), { cache: 'no-store' })
     .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     .then(function (d) {
       if (!d || !d.instruments) throw new Error('bad data');
+      if (lite) d = mergeHistory(d, state.data);
       state.sample = false; $('sample').style.display = 'none'; $('offline').style.display = 'none';
       applyData(d); return true;
     })
@@ -746,9 +752,12 @@ function safeReload() {
 tickClock(); setInterval(tickClock, 1000);
 showView(0); updateFsHint();
 loadData(); loadWeather(); loadRain(); loadSolar(); loadWaste();
-setInterval(loadData, DATA_EVERY);
+function dayOnly(fn) { return function () { if (!inNight(Date.now())) fn(); }; } // no Netlify calls at night
+var wasNight = inNight(Date.now());
+setInterval(function () { var n = inNight(Date.now()); if (wasNight && !n) { loadData(); loadRain(); } wasNight = n; }, 60 * 1000);
+setInterval(dayOnly(loadData), DATA_EVERY);
 setInterval(loadWeather, WEATHER_EVERY);
-setInterval(loadRain, RAIN_EVERY);
+setInterval(dayOnly(loadRain), RAIN_EVERY);
 setInterval(loadSolar, SOLAR_EVERY);
 setInterval(loadWaste, WASTE_EVERY);
 setInterval(function () { renderMarkets(); renderFooter(); renderWaste(); renderSolarPill(); renderHeaderWeather(); }, 30 * 1000);
