@@ -9,7 +9,8 @@ import cfg from "../../config.json" with { type: "json" };
 // Since Aug 2026 Fost Plus serves a public endpoint that only needs the x-consumer header
 // (the old /app/v1 secret + access-token flow was retired).
 const API = "https://api.fostplus.be/recyclecms/public/v1";
-const HEADERS = { "x-consumer": "recycleapp.be", "Accept": "application/json", "User-Agent": "HomeDashboard/1.0" };
+// Same headers as the working Home Assistant integration (mampfes/hacs_waste_collection_schedule).
+const HEADERS = { "x-consumer": "recycleapp.be", "User-Agent": "" };
 const CACHE_H = 6;
 
 let memory = null;
@@ -26,7 +27,11 @@ async function store() {
 async function getJson(path, params, method = "GET") {
   const url = `${API}/${path}?` + new URLSearchParams(params).toString();
   const r = await fetch(url, { method, headers: HEADERS, signal: AbortSignal.timeout(8000) });
-  if (!r.ok) throw new Error(`HTTP ${r.status} for ${path}`);
+  if (!r.ok) {
+    let detail = "";
+    try { detail = (await r.text()).replace(/\s+/g, " ").slice(0, 200); } catch (e) { detail = ""; }
+    throw new Error(`HTTP ${r.status} for ${path}` + (detail ? `: ${detail}` : ""));
+  }
   return r.json();
 }
 
@@ -34,6 +39,10 @@ const iso = (d) => d.toISOString().slice(0, 10);
 const norm = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
 
 export async function fetchCollections({ zip, street, house, lang }) {
+  // Accept "9850", " 9850 " or "9850 Merendree": the API wants just the 4-digit postcode.
+  zip = (String(zip).match(/\d{4}/) || [String(zip).trim()])[0];
+  street = String(street).trim();
+  house = String(house || "1").trim();
   const zips = ((await getJson("zipcodes", { q: zip })).items || []).filter((z) => z.available !== false);
   if (!zips.length) throw new Error(`zip ${zip} not found`);
   let streetItem = null, zipItem = null;
@@ -48,7 +57,7 @@ export async function fetchCollections({ zip, street, house, lang }) {
   const from = new Date(), until = new Date(Date.now() + 42 * 864e5);
   const col = await getJson("collections", {
     zipcodeId: zipItem.id, streetId: streetItem.id, houseNumber: house || "1",
-    fromDate: iso(from), untilDate: iso(until), size: "200",
+    fromDate: iso(from), untilDate: iso(until),
   });
   const byDate = new Map();
   for (const it of col.items || []) {
