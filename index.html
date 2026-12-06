@@ -97,7 +97,7 @@
 
   /* news */
   .newsCols { display: flex; gap: 1.4vw; height: 100%; }
-  .newsCol { flex: 1; min-width: 0; padding: 1vw 1.6vw; }
+  .newsCol { flex: 1; min-width: 0; padding: 1vw 1.6vw; box-sizing: border-box; overflow: hidden; }
   .newsItem { padding: .5vw 0 .55vw; border-bottom: 1px solid var(--line); }
   .newsItem:last-child { border-bottom: 0; }
   .newsItem .t { font-size: 1.6vw; font-weight: 500; line-height: 1.22; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -570,7 +570,17 @@ function renderNewsView() {
         return '<div class="newsItem"><div class="t">' + esc(n.title) + '</div><div class="m"><b>' + esc(n.source) + '</b> · ' + age(n.ts) + '</div></div>';
       }).join('') : '<div class="empty">No recent headlines</div>') + '</div>';
   }).join('') + '</div>';
+  fitNews();
 }
+// Drop headlines from the bottom of each column until the column fits (any screen size).
+function fitNews() {
+  var cols = document.querySelectorAll('#v-news .newsCol');
+  for (var i = 0; i < cols.length; i++) {
+    var col = cols[i], items = col.querySelectorAll('.newsItem'), n = items.length;
+    while (n > 1 && col.scrollHeight > col.clientHeight + 1) { col.removeChild(items[--n]); }
+  }
+}
+window.addEventListener('resize', function () { if (state.data) renderNewsView(); });
 
 function renderAll() {
   if (!state.data) return;
