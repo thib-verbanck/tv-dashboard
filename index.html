@@ -171,7 +171,7 @@ var RAIN_MM = 0.1; // mm/h counted as rain
 
 var state = {
   data: null, weather: null, rain: null, solar: null, waste: null, sample: false,
-  view: 0, views: ['charts', 'weather', 'news'], seconds: 40, timer: null,
+  view: 0, views: ['charts', 'weather', 'news', 'news', 'news'], newsPage: 0, seconds: 40, timer: null,
   night: { from: '23:00', to: '06:30' }, isNight: false
 };
 
@@ -561,24 +561,41 @@ function renderMarketTable() {
 }
 
 // ---------- news ----------
+// The news is split over several screens (rotation.newsPages): each page continues where the
+// previous one stopped, with as many headlines as fit; a column that runs out starts over.
 function renderNewsView() {
-  var groups = (state.data && state.data.news) || [];
-  $('v-news').innerHTML = '<div class="newsCols">' + groups.map(function (g) {
-    var items = (g.items || []).slice(0, 7);
+  var groups = (state.data && state.data.news) || [], page = state.newsPage || 0, start = groups.map(function () { return 0; });
+  for (var p = 0; p <= page; p++) {
+    if (p > 0) start = start.map(function (s0, i) { var n = (groups[i].items || []).length; return s0 >= n ? 0 : s0; });
+    var shown = renderNewsPage(groups, start);
+    if (p < page) start = start.map(function (s0, i) { return s0 + shown[i]; });
+  }
+}
+function renderNewsPage(groups, start) {
+  $('v-news').innerHTML = '<div class="newsCols">' + groups.map(function (g, gi) {
+    var items = (g.items || []).slice(start[gi]);
     return '<div class="card newsCol"><h3>' + esc(g.title) + (g.error ? ' <span class="stale">· not updated</span>' : '') + '</h3>' +
       (items.length ? items.map(function (n) {
         return '<div class="newsItem"><div class="t">' + esc(n.title) + '</div><div class="m"><b>' + esc(n.source) + '</b> · ' + age(n.ts) + '</div></div>';
       }).join('') : '<div class="empty">No recent headlines</div>') + '</div>';
   }).join('') + '</div>';
-  fitNews();
+  return fitNews();
 }
 // Drop headlines from the bottom of each column until the column fits (any screen size).
 function fitNews() {
-  var cols = document.querySelectorAll('#v-news .newsCol');
+  var cols = document.querySelectorAll('#v-news .newsCol'), shown = [];
   for (var i = 0; i < cols.length; i++) {
     var col = cols[i], items = col.querySelectorAll('.newsItem'), n = items.length;
     while (n > 1 && col.scrollHeight > col.clientHeight + 1) { col.removeChild(items[--n]); }
+    shown.push(Math.max(n, 1));
   }
+  return shown;
+}
+// "news" in the rotation becomes one screen per news page.
+function expandViews(views, pages) {
+  var out = [];
+  views.forEach(function (v) { for (var i = 0; i < (v === 'news' ? Math.max(1, pages || 1) : 1); i++) out.push(v); });
+  return out;
 }
 window.addEventListener('resize', function () { if (state.data) renderNewsView(); });
 
@@ -598,9 +615,23 @@ function renderFooter() {
 function showView(idx, restart) {
   var n = state.views.length;
   state.view = ((idx % n) + n) % n;
-  ['charts', 'weather', 'news', 'markets'].forEach(function (v) { $('v-' + v).className = 'view' + (state.views[state.view] === v ? ' active' : ''); });
+  var cur = state.views[state.view], label = VIEW_NAMES[cur];
+  if (cur === 'news') {
+    var pages = 0, page = 0;
+    state.views.forEach(function (v, i) { if (v === 'news') { if (i < state.view) page++; pages++; } });
+    if (page !== (state.newsPage || 0)) {
+      state.newsPage = page;
+      var nv = $('v-news');
+      if (state.data && state.views[(state.view - 1 + n) % n] === 'news' && nv.className.indexOf('active') >= 0) {
+        nv.style.opacity = '0'; // news page -> next news page: fade out, swap, fade in
+        setTimeout(function () { renderNewsView(); nv.style.opacity = ''; }, 1200);
+      } else if (state.data) renderNewsView();
+    }
+    if (pages > 1) label += ' ' + (page + 1) + '/' + pages;
+  }
+  ['charts', 'weather', 'news', 'markets'].forEach(function (v) { $('v-' + v).className = 'view' + (cur === v ? ' active' : ''); });
   $('nav').innerHTML = state.views.map(function (v, i) { return '<i class="' + (i === state.view ? 'on' : '') + '"></i>'; }).join('') +
-    '<span id="viewName">' + VIEW_NAMES[state.views[state.view]] + '</span>';
+    '<span id="viewName">' + label + '</span>';
   if (restart !== false) startTimer();
 }
 function startTimer() {
@@ -617,7 +648,7 @@ function applyData(d) {
   state.data = d;
   if (d.night && d.night.from && d.night.to) state.night = d.night;
   if (d.rotation) {
-    var secs = Number(d.rotation.seconds), views = (d.rotation.views || []).filter(function (v) { return VIEW_NAMES[v]; });
+    var secs = Number(d.rotation.seconds), views = expandViews((d.rotation.views || []).filter(function (v) { return VIEW_NAMES[v]; }), Number(d.rotation.newsPages) || 1);
     var changed = (secs > 4 && secs !== state.seconds) || (views.length && views.join() !== state.views.join());
     if (secs > 4) state.seconds = secs;
     if (views.length) state.views = views;

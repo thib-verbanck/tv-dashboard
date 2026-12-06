@@ -26,7 +26,7 @@ Other endpoints: `/api/data?refresh` forces a refresh · `/api/spike` (Phase 0 d
 ## Editing the config
 
 - **Instruments:** each has `id`, `label`, `sub`, `ticker` (Yahoo symbol) and `decimals`.
-- **Rotation:** `rotation.seconds` sets the time per view; `rotation.views` sets the order.
+- **Rotation:** `rotation.seconds` sets the time per view; `rotation.views` sets the order; `rotation.newsPages` splits the news over that many screens (each continues where the last stopped; `news.perGroup` headlines per column are fetched).
 - **News:** `news.groups[].feeds` lists the feeds for each group. `fallback` feeds are used when the main feeds give too few headlines.
 
 ## Solar panels
