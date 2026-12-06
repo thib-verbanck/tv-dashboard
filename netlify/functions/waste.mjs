@@ -29,7 +29,12 @@ async function getJson(path, params, method = "GET") {
   const r = await fetch(url, { method, headers: HEADERS, signal: AbortSignal.timeout(8000) });
   if (!r.ok) {
     let detail = "";
-    try { detail = (await r.text()).replace(/\s+/g, " ").slice(0, 200); } catch (e) { detail = ""; }
+    try {
+      const t = await r.text();
+      try { const j = JSON.parse(t); detail = [j.name, j.message, j.details && JSON.stringify(j.details)].filter(Boolean).join(" · "); }
+      catch (e) { detail = t; }
+      detail = detail.replace(/\s+/g, " ").slice(0, 600);
+    } catch (e) { detail = ""; }
     throw new Error(`HTTP ${r.status} for ${path}` + (detail ? `: ${detail}` : ""));
   }
   return r.json();
